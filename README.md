@@ -12,6 +12,8 @@ Need the chat as a PDF (for a lawyer, HR, insurer or court file)? [ChatExhibit](
 - `export_chat_html(path, output?)`: writes a printable HTML transcript (numbered messages, SHA-256) next to the export; open it and Print > Save as PDF. For an evidence-ready PDF with cover sheet and page numbers, use [ChatExhibit](https://martincrescenzo-dotcom.github.io/chatexhibit/) (€9).
 
 ## Install
+[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=chat-export&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyItLWZyb20iLCJnaXQraHR0cHM6Ly9naXRodWIuY29tL21hcnRpbmNyZXNjZW56by1kb3Rjb20vY2hhdC1leHBvcnQtbWNwIiwiY2hhdC1leHBvcnQtbWNwIl19) [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_MCP-0098FF?logo=visualstudiocode)](https://insiders.vscode.dev/redirect/mcp/install?name=chat-export&config=%7B%22command%22%3A%22uvx%22%2C%22args%22%3A%5B%22--from%22%2C%22git%2Bhttps%3A%2F%2Fgithub.com%2Fmartincrescenzo-dotcom%2Fchat-export-mcp%22%2C%22chat-export-mcp%22%5D%7D)
+
 One-click: download [chat-export-mcp.mcpb](https://github.com/martincrescenzo-dotcom/chat-export-mcp/releases/latest/download/chat-export-mcp.mcpb) and open it in Claude Desktop. Or with [uv](https://docs.astral.sh/uv/) (no clone):
 ```json
 {"mcpServers": {"chat-export": {"command": "uvx", "args": ["--from", "git+https://github.com/martincrescenzo-dotcom/chat-export-mcp", "chat-export-mcp"]}}}
