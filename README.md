@@ -1,5 +1,7 @@
 # chat-export-mcp
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-martincrescenzo-dotcom-chat-export-mcp-0d2281f4/badge.svg)](https://www.tensorblock.co/mcp/servers/github-martincrescenzo-dotcom-chat-export-mcp-0d2281f4)
+
 Zero-dependency **MCP server** that lets Claude Desktop, Cursor, or any MCP client read your **local chat exports**: WhatsApp `.txt`, Telegram Desktop `result.json`, DiscordChatExporter `.json`. One Python file, standard library only, offline. Nothing is uploaded.
 
 Ask your agent things like "summarize what Bob said about the deposit in this WhatsApp export", "find every message mentioning 'invoice'", or "who sent the most messages and when did the chat start".
