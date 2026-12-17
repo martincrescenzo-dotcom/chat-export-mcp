@@ -2,6 +2,9 @@
 
 Zero-dependency **MCP server** that lets Claude Desktop, Cursor, or any MCP client read your **local chat exports**: WhatsApp `.txt`, Telegram Desktop `result.json`, DiscordChatExporter `.json`. One Python file, standard library only, offline. Nothing is uploaded.
 
+> **No Python, or need a court-ready PDF?** The free web app **[ChatExhibit](https://martincrescenzo-dotcom.github.io/chatexhibit/)** does it in your browser, nothing uploaded: WhatsApp, Telegram, Discord, iMessage, Messenger, Slack, and also **[ChatGPT](https://martincrescenzo-dotcom.github.io/chatexhibit/chatgpt-conversation-to-pdf/)** and **[Claude](https://martincrescenzo-dotcom.github.io/chatexhibit/claude-conversation-to-pdf/)** conversation exports. Readable chat PDF free; numbered evidence transcript with the SHA-256 of the export, EUR 9 one-time.
+
+
 Ask your agent things like "summarize what Bob said about the deposit in this WhatsApp export", "find every message mentioning 'invoice'", or "who sent the most messages and when did the chat start".
 
 Need the chat as a PDF (for a lawyer, HR, insurer or court file)? [ChatExhibit](https://martincrescenzo-dotcom.github.io/chatexhibit/) makes one in your browser from the same export: free chat-style PDF, or a numbered, hashed Exhibit edition for EUR 9 one-time.
