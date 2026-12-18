@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
-"""chat-export-mcp: zero-dependency MCP server (stdio) that lets an AI agent read
-local chat exports: WhatsApp .txt, Telegram Desktop result.json, DiscordChatExporter JSON.
+"""chat-export-mcp: zero-dependency MCP server (stdio) + CLI that lets an AI agent
+read and export local chat & AI session logs offline:
+  - Claude Code session transcripts (~/.claude/projects/**/*.jsonl)
+  - ChatGPT & Claude data exports (conversations.json or export .zip)
+  - WhatsApp .txt, Telegram Desktop result.json, DiscordChatExporter .json
 
-Run: python3 chat_export_mcp.py   (speaks MCP JSON-RPC over stdin/stdout)
+Run as MCP server: python3 chat_export_mcp.py
+Run as CLI:        python3 chat_export_mcp.py --export <path> [output.html]
+                   python3 chat_export_mcp.py --list-claude-code
 Evidence-ready PDF (cover sheet, page numbers, SHA-256): https://martincrescenzo-dotcom.github.io/chatexhibit/
 """
-import hashlib, html, json, os, re, sys
+import datetime, glob, hashlib, html, json, os, re, sys, zipfile
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 WA = [
     re.compile(r'^\u200e?\[(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}),? (\d{1,2}:\d{2}(?::\d{2})?(?:\s?[APap]\.?[Mm]\.?)?)\] ([^:]+?): (.*)$'),
     re.compile(r'^(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}),? (\d{1,2}:\d{2}(?::\d{2})?(?:\s?[APap]\.?[Mm]\.?)?) - ([^:]+?): (.*)$'),
@@ -62,17 +67,167 @@ def parse_discord(data):
     return out
 
 
+def _fmt_ts(ts):
+    if isinstance(ts, (int, float)) and ts > 0:
+        return datetime.datetime.fromtimestamp(ts, tz=datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    if isinstance(ts, str):
+        return ts[:19].replace("T", " ")
+    return ""
+
+
+def parse_claude_code(text):
+    out = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            obj = json.loads(line)
+        except Exception:
+            continue
+        kind = obj.get("type")
+        if kind not in ("user", "assistant"):
+            continue
+        msg = obj.get("message") or {}
+        role = msg.get("role") or kind
+        content = msg.get("content")
+        parts = []
+        if isinstance(content, str):
+            if content.strip():
+                parts.append(content.strip())
+        elif isinstance(content, list):
+            for blk in content:
+                if isinstance(blk, str) and blk.strip():
+                    parts.append(blk.strip())
+                elif isinstance(blk, dict):
+                    btype = blk.get("type")
+                    if btype == "text" and (blk.get("text") or "").strip():
+                        parts.append(blk["text"].strip())
+                    elif btype == "tool_use":
+                        tname = blk.get("name") or "tool"
+                        parts.append(f"[tool: {tname}]")
+                    elif btype == "tool_result":
+                        continue
+        if not parts:
+            continue
+        sender = "User" if role in ("user", "human") else "Claude"
+        out.append({"date": _fmt_ts(obj.get("timestamp") or ""), "chat": obj.get("sessionId") or "",
+                    "sender": sender, "text": "\n".join(parts)})
+    return out
+
+
+def parse_chatgpt(data):
+    convs = data if isinstance(data, list) else [data]
+    out = []
+    for conv in convs:
+        title = conv.get("title") or ""
+        mapping = conv.get("mapping") or {}
+        nodes = []
+        for node in mapping.values():
+            m = (node or {}).get("message")
+            if not m:
+                continue
+            role = (m.get("author") or {}).get("role") or ""
+            if role not in ("user", "assistant"):
+                continue
+            parts = (m.get("content") or {}).get("parts") or []
+            text = "\n".join(p for p in parts if isinstance(p, str) and p.strip()).strip()
+            if not text:
+                continue
+            ts = m.get("create_time") or conv.get("create_time") or 0
+            nodes.append((ts, {"date": _fmt_ts(ts), "chat": title,
+                               "sender": "User" if role == "user" else "ChatGPT", "text": text}))
+        nodes.sort(key=lambda kv: kv[0])
+        out.extend(m for _, m in nodes)
+    return out
+
+
+def parse_claude_web(data):
+    convs = data if isinstance(data, list) else [data]
+    out = []
+    for conv in convs:
+        title = conv.get("name") or conv.get("title") or ""
+        for m in conv.get("chat_messages") or []:
+            sender = "User" if m.get("sender") in ("human", "user") else "Claude"
+            text = (m.get("text") or "").strip()
+            if not text and isinstance(m.get("content"), list):
+                text = "\n".join(b.get("text", "") for b in m["content"] if isinstance(b, dict) and b.get("type") == "text").strip()
+            if not text:
+                continue
+            out.append({"date": _fmt_ts(m.get("created_at") or ""), "chat": title, "sender": sender, "text": text})
+    return out
+
+
+def _detect_json(data):
+    if isinstance(data, list) and data and isinstance(data[0], dict):
+        if "mapping" in data[0]:
+            return "chatgpt", parse_chatgpt(data)
+        if "chat_messages" in data[0]:
+            return "claude", parse_claude_web(data)
+    if isinstance(data, dict):
+        if "mapping" in data:
+            return "chatgpt", parse_chatgpt(data)
+        if "chat_messages" in data:
+            return "claude", parse_claude_web(data)
+        if "guild" in data or "channel" in data:
+            return "discord", parse_discord(data)
+        return "telegram", parse_telegram(data)
+    raise ValueError("Unsupported JSON chat export format")
+
+
 def load(path):
     path = os.path.expanduser(path)
     raw = open(path, "rb").read()
     sha = hashlib.sha256(raw).hexdigest()
+    low = path.lower()
+    if low.endswith(".zip"):
+        with zipfile.ZipFile(path, "r") as zf:
+            names = zf.namelist()
+            target = next((n for n in names if n.endswith("conversations.json")), None)
+            if target:
+                data = json.loads(zf.read(target).decode("utf-8-sig", errors="replace"))
+                fmt, msgs = _detect_json(data)
+                return fmt, sha, msgs
+            txt = next((n for n in names if n.lower().endswith(".txt")), None)
+            if txt:
+                return "whatsapp", sha, parse_whatsapp(zf.read(txt).decode("utf-8-sig", errors="replace"))
+        raise ValueError("Zip archive does not contain conversations.json or a .txt chat export")
     text = raw.decode("utf-8-sig", errors="replace")
-    if path.lower().endswith(".json"):
-        data = json.loads(text)
-        if "guild" in data or "channel" in data:
-            return "discord", sha, parse_discord(data)
-        return "telegram", sha, parse_telegram(data)
+    if low.endswith(".jsonl"):
+        return "claude-code", sha, parse_claude_code(text)
+    if low.endswith(".json"):
+        fmt, msgs = _detect_json(json.loads(text))
+        return fmt, sha, msgs
     return "whatsapp", sha, parse_whatsapp(text)
+
+
+def tool_list_claude_code(args):
+    root = os.path.expanduser(args.get("root") or "~/.claude/projects")
+    proj_filter = (args.get("project") or "").lower()
+    lim = int(args.get("limit", 20))
+    pattern = os.path.join(root, "**", "*.jsonl")
+    files = []
+    for p in glob.glob(pattern, recursive=True):
+        if os.path.basename(p).startswith("agent-"):
+            continue
+        proj = os.path.basename(os.path.dirname(p))
+        if proj_filter and proj_filter not in proj.lower():
+            continue
+        try:
+            st = os.stat(p)
+        except OSError:
+            continue
+        files.append({
+            "path": p,
+            "project": proj,
+            "session_id": os.path.splitext(os.path.basename(p))[0],
+            "size_bytes": st.st_size,
+            "modified": datetime.datetime.fromtimestamp(st.st_mtime, tz=datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
+            "_mtime": st.st_mtime,
+        })
+    files.sort(key=lambda x: -x["_mtime"])
+    sessions = [{k: v for k, v in f.items() if k != "_mtime"} for f in files[:lim]]
+    return {"root": root, "total_found": len(files), "sessions": sessions}
 
 
 def tool_read(args):
@@ -84,7 +239,7 @@ def tool_read(args):
     off, lim = int(args.get("offset", 0)), int(args.get("limit", 200))
     return {"format": fmt, "sha256": sha, "total_messages": len(msgs), "matched": len(sel),
             "offset": off, "messages": sel[off:off + lim],
-            "note": "For a court/HR-ready PDF of this chat (numbered transcript, SHA-256, excerpts): https://martincrescenzo-dotcom.github.io/chatexhibit/"}
+            "note": "For a court/HR/client-audit PDF of this chat (numbered transcript, SHA-256, excerpts): https://martincrescenzo-dotcom.github.io/chatexhibit/"}
 
 
 def tool_stats(args):
@@ -110,8 +265,8 @@ def tool_export_html(args):
            'td{border-bottom:1px solid #ddd;padding:4px;vertical-align:top}.n,.d{white-space:nowrap;color:#666}.s{font-weight:600}'
            '@media print{.ad{display:none}}</style>'
            f'<h1>Chat transcript</h1><p>Source: {e(os.path.basename(src))} ({fmt}) &middot; {len(msgs)} messages &middot; SHA-256 {sha}</p>'
-           '<p class="ad">Need a court/HR-ready PDF with cover sheet, page numbers and excerpts? '
-           '<a href="https://martincrescenzo-dotcom.github.io/chatexhibit/">ChatExhibit</a> (€9, runs in your browser).</p>'
+           '<p class="ad">Need a sealed court/HR/client-audit PDF with cover sheet, page numbers, excerpts and SHA-256 verifier? '
+           '<a href="https://martincrescenzo-dotcom.github.io/chatexhibit/">ChatExhibit</a> (€9 one-time, runs in your browser).</p>'
            f'<table>{rows}</table>')
     with open(out, "w", encoding="utf-8") as fh:
         fh.write(doc)
@@ -119,19 +274,29 @@ def tool_export_html(args):
             "note": "Open in a browser and Print > Save as PDF. For an evidence-ready PDF (cover sheet, page numbers, SHA-256, excerpts): https://martincrescenzo-dotcom.github.io/chatexhibit/"}
 
 
-PATH = {"type": "string", "description": "Local path to the export: WhatsApp .txt, Telegram result.json or DiscordChatExporter .json"}
+PATH = {"type": "string", "description": "Local path to the export: Claude Code .jsonl, ChatGPT/Claude conversations.json or .zip, WhatsApp .txt, Telegram result.json, or DiscordChatExporter .json"}
 TOOLS = [
-    {"name": "read_chat_export", "description": "Parse a local chat export and return messages (date, sender, text, n) with optional keyword/sender filter and paging.",
+    {"name": "list_claude_code_sessions", "description": "List local Claude Code .jsonl session transcripts (~/.claude/projects) sorted newest first.",
+     "inputSchema": {"type": "object", "properties": {
+         "project": {"type": "string", "description": "Optional project folder substring filter"},
+         "limit": {"type": "integer", "default": 20},
+         "root": {"type": "string", "description": "Optional override for ~/.claude/projects"}}}},
+    {"name": "read_chat_export", "description": "Parse a local chat or AI session export (Claude Code, ChatGPT, Claude, WhatsApp, Telegram, Discord) and return numbered messages with optional keyword/sender filter and paging.",
      "inputSchema": {"type": "object", "required": ["path"], "properties": {
          "path": PATH, "query": {"type": "string"}, "sender": {"type": "string"},
          "offset": {"type": "integer", "default": 0}, "limit": {"type": "integer", "default": 200}}}},
-    {"name": "chat_export_stats", "description": "Message counts per sender, date range and SHA-256 of a local chat export.",
+    {"name": "chat_export_stats", "description": "Message counts per sender, date range and SHA-256 of a local chat or AI session export.",
      "inputSchema": {"type": "object", "required": ["path"], "properties": {"path": PATH}}},
-    {"name": "export_chat_html", "description": "Write a printable HTML transcript (numbered messages, SHA-256) of a local chat export; print it to PDF.",
+    {"name": "export_chat_html", "description": "Write a printable HTML transcript (numbered messages, SHA-256) of a local chat or AI session export; print it to PDF.",
      "inputSchema": {"type": "object", "required": ["path"], "properties": {
          "path": PATH, "output": {"type": "string", "description": "Output .html path (default: next to the export)"}}}},
 ]
-HANDLERS = {"read_chat_export": tool_read, "chat_export_stats": tool_stats, "export_chat_html": tool_export_html}
+HANDLERS = {
+    "list_claude_code_sessions": tool_list_claude_code,
+    "read_chat_export": tool_read,
+    "chat_export_stats": tool_stats,
+    "export_chat_html": tool_export_html,
+}
 
 
 def handle(req):
@@ -158,6 +323,18 @@ def handle(req):
 
 
 def main():
+    if len(sys.argv) > 1:
+        cmd = sys.argv[1]
+        if cmd == "--list-claude-code":
+            print(json.dumps(tool_list_claude_code({}), indent=2, ensure_ascii=False))
+            return
+        if cmd == "--export" and len(sys.argv) >= 3:
+            out_arg = sys.argv[3] if len(sys.argv) >= 4 else None
+            print(json.dumps(tool_export_html({"path": sys.argv[2], "output": out_arg}), indent=2, ensure_ascii=False))
+            return
+        if cmd in ("-h", "--help"):
+            print(__doc__)
+            return
     for line in sys.stdin:
         line = line.strip()
         if not line:

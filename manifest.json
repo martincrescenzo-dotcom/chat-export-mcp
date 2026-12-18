@@ -2,8 +2,8 @@
   "manifest_version": "0.2",
   "name": "chat-export-mcp",
   "display_name": "Chat Export Reader",
-  "version": "0.2.0",
-  "description": "Read local WhatsApp, Telegram and Discord chat exports offline: search, stats, SHA-256, printable HTML transcript.",
+  "version": "0.3.0",
+  "description": "Read and export Claude Code (.jsonl), ChatGPT, Claude, WhatsApp, Telegram and Discord chat exports offline: search, stats, SHA-256, printable HTML/PDF transcript.",
   "author": {
     "name": "French Frogs",
     "url": "https://github.com/martincrescenzo-dotcom"
@@ -15,6 +15,9 @@
   "homepage": "https://github.com/martincrescenzo-dotcom/chat-export-mcp",
   "license": "MIT",
   "keywords": [
+    "claude-code",
+    "chatgpt",
+    "claude",
     "whatsapp",
     "telegram",
     "discord",
@@ -33,16 +36,20 @@
   },
   "tools": [
     {
+      "name": "list_claude_code_sessions",
+      "description": "List local Claude Code .jsonl session transcripts sorted newest first."
+    },
+    {
       "name": "read_chat_export",
-      "description": "Parse a local chat export and return messages with keyword/sender filter and paging."
+      "description": "Parse a local chat or AI session export and return messages with keyword/sender filter and paging."
     },
     {
       "name": "chat_export_stats",
-      "description": "Message counts per sender, date range and SHA-256 of a local chat export."
+      "description": "Message counts per sender, date range and SHA-256 of a local chat or AI session export."
     },
     {
       "name": "export_chat_html",
-      "description": "Render a local chat export as a printable HTML transcript (print to PDF)."
+      "description": "Render a local chat or AI session export as a printable HTML transcript (print to PDF)."
     }
   ],
   "compatibility": {

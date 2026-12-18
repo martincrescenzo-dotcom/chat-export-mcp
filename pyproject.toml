@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chat-export-mcp"
-version = "0.2.0"
-description = "Zero-dependency MCP server that reads local WhatsApp, Telegram and Discord chat exports"
+version = "0.3.0"
+description = "Zero-dependency MCP server & CLI that reads and exports Claude Code (.jsonl), ChatGPT, Claude, WhatsApp, Telegram and Discord chat exports offline"
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.8"
-keywords = ["mcp", "model-context-protocol", "whatsapp", "telegram", "discord", "chat-export"]
+keywords = ["mcp", "model-context-protocol", "claude-code", "chatgpt", "claude", "whatsapp", "telegram", "discord", "chat-export", "pdf"]
 
 [project.urls]
 Homepage = "https://github.com/martincrescenzo-dotcom/chat-export-mcp"
