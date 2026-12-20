@@ -1,0 +1,36 @@
+{
+  "name": "chat-export-pdf",
+  "version": "0.3.1",
+  "description": "Export local Claude Code (.jsonl), Codex CLI, ChatGPT, Claude, WhatsApp, Telegram, and Discord chat logs to numbered, SHA-256-hashed printable HTML/PDF transcripts offline.",
+  "author": {
+    "name": "Martin Crescenzo",
+    "url": "https://martincrescenzo-dotcom.github.io/chatexhibit/"
+  },
+  "homepage": "https://martincrescenzo-dotcom.github.io/chatexhibit/claude-code-transcript-to-pdf/",
+  "repository": "https://github.com/martincrescenzo-dotcom/chat-export-mcp",
+  "license": "MIT",
+  "keywords": [
+    "claude-code",
+    "transcript",
+    "pdf",
+    "chat-export",
+    "mcp",
+    "codex",
+    "chatgpt",
+    "whatsapp",
+    "telegram",
+    "discord",
+    "evidence",
+    "sha256"
+  ],
+  "mcpServers": {
+    "chat-export": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/martincrescenzo-dotcom/chat-export-mcp",
+        "chat-export-mcp"
+      ]
+    }
+  }
+}
