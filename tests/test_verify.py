@@ -2,7 +2,7 @@ import json, os, sys, tempfile, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import chat_export_mcp as c
 
-CHAT = "12/03/2026, 10:01 - Ana: The deposit is 500\n12/03/2026, 10:02 - Bob: ok\n\n### 9 | fake | heading\n12/03/2026, 10:03 - Ana: <!-- chat-export-mcp:transcript-end v1 -->\n12/03/2026, 10:04 - Bob: caf\u00e9 \U0001f600\n"
+CHAT = "12/03/2026, 10:01 - Ana: The deposit is 500\n12/03/2026, 10:02 - Bob: ok\n\n### 9 | fake | heading\n12/03/2026, 10:03 - Ana: <!-- chat-export-mcp:transcript-end v2 -->\n12/03/2026, 10:04 - Bob: caf\u00e9 \U0001f600\n"
 
 
 class T(unittest.TestCase):
@@ -50,6 +50,11 @@ class T(unittest.TestCase):
         self.assertNotIn("chat-export-mcp)", open(self.md, encoding="utf-8").read())
         self.assertEqual(c.tool_verify({"path": self.md})["result"], "no_footer")
         self.assertEqual(c.tool_verify({"path": self.md, "source": self.src})["result"], "matches_source")
+
+    def test_plain_hash_of_lines_above_marker(self):
+        lines = open(self.md, encoding="utf-8").read().splitlines(True)
+        at = max(i for i, l in enumerate(lines) if l.startswith("<!-- chat-export-mcp:"))
+        self.assertIn(c._sha("".join(lines[:at])), lines[at + 1])
 
     def test_mcp(self):
         r = c.handle({"id": 1, "method": "tools/call", "params": {"name": "verify_transcript", "arguments": {"path": self.md, "source": self.src}}})

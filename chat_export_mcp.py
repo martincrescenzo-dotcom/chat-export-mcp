@@ -14,7 +14,7 @@ Evidence-ready PDF (cover sheet, page numbers, SHA-256): https://martincrescenzo
 """
 import datetime, glob, hashlib, html, json, os, re, sys, zipfile
 
-VERSION = "0.4.0"
+VERSION = "0.4.1"
 WA = [
     re.compile(r'^\u200e?\[(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}),? (\d{1,2}:\d{2}(?::\d{2})?(?:\s?[APap]\.?[Mm]\.?)?)\] ([^:]+?): (.*)$'),
     re.compile(r'^(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}),? (\d{1,2}:\d{2}(?::\d{2})?(?:\s?[APap]\.?[Mm]\.?)?) - ([^:]+?): (.*)$'),
@@ -276,7 +276,8 @@ def tool_export_html(args):
             "note": "Open in a browser and Print > Save as PDF. For an evidence-ready PDF (cover sheet, page numbers, SHA-256, excerpts): https://martincrescenzo-dotcom.github.io/chatexhibit/"}
 
 
-MARK = "\n<!-- chat-export-mcp:transcript-end v1 -->\n"
+MARK = "<!-- chat-export-mcp:transcript-end v2 -->\n"
+GUIDE = "https://martincrescenzo-dotcom.github.io/chatexhibit/verify-transcript/"
 REPO = "https://github.com/martincrescenzo-dotcom/chat-export-mcp"
 
 
@@ -288,7 +289,7 @@ def _render_md(name, fmt, sha, msgs):
         out.append(f"### {i + 1} | {one(m['date'])} | {one(m['sender'])}")
         out += ["> " + ln for ln in m["text"].splitlines() or [""]]
         out.append("")
-    return "\n".join(out)
+    return "\n".join(out) + "\n"
 
 
 def _sha(text):
@@ -304,9 +305,9 @@ def tool_export_md(args):
     body = _render_md(os.path.basename(src), fmt, sha, msgs)
     doc = body
     if args.get("footer", True):
-        doc += (MARK + f"Transcript SHA-256: {_sha(body)}  \n"
+        doc += (MARK + f"Transcript SHA-256: {_sha(body)} (covers every line above the marker line)  \n"
                 f"Made with [chat-export-mcp]({REPO}) (free, offline). "
-                f"[How to check this transcript]({REPO}/blob/main/VERIFY.md).\n")
+                f"[How to check this transcript]({GUIDE}).\n")
     with open(out, "w", encoding="utf-8", errors="replace", newline="\n") as fh:
         fh.write(doc)
     return {"format": fmt, "sha256": sha, "transcript_sha256": _sha(body), "total_messages": len(msgs), "output": out,
@@ -316,9 +317,8 @@ def tool_export_md(args):
 def tool_verify(args):
     with open(os.path.expanduser(args["path"]), "rb") as fh:
         doc = fh.read().decode("utf-8-sig", errors="replace").replace("\r\n", "\n")
-    body, mark, foot = doc.rpartition(MARK)
-    if not mark:
-        body, foot = doc, ""
+    at = doc.rfind("\n" + MARK)
+    body, foot = (doc, "") if at < 0 else (doc[:at + 1], doc[at + 1 + len(MARK):])
     if not body.startswith("# Chat transcript\n"):
         raise ValueError("not a chat-export-mcp Markdown transcript")
     got = _sha(body)

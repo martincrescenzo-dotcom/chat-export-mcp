@@ -2,7 +2,7 @@
   "manifest_version": "0.2",
   "name": "chat-export-mcp",
   "display_name": "Chat Export Reader",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Read and export Claude Code (.jsonl), ChatGPT, Claude, WhatsApp, Telegram and Discord chat exports offline: search, stats, SHA-256, printable HTML/PDF transcript.",
   "author": {
     "name": "French Frogs",

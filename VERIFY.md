@@ -12,7 +12,9 @@ This builds the transcript again from the export and compares the two. The resul
 ```bash
 uvx --from git+https://github.com/martincrescenzo-dotcom/chat-export-mcp chat-export-mcp --verify transcript.md
 ```
-This catches damage in transit and careless edits. It does not catch someone who edits the text and also rewrites the hash. Ask the sender for the hash another way, or ask for the original export.
+This catches damage in transit and careless edits. It does not catch someone who edits the text and also rewrites the hash. The hash covers every line above the marker line, so `sed '/^<!-- chat-export-mcp:/,$d' transcript.md | sha256sum` gives the same value.
+
+For a stronger check, ask the sender for the hash another way, or ask for the original export.
 
 No `uv`? Download [chat_export_mcp.py](chat_export_mcp.py) (one file, Python 3.8+, no packages) and run `python3 chat_export_mcp.py --verify ...`. In an MCP client, call the `verify_transcript` tool.
 
