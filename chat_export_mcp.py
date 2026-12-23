@@ -7,12 +7,14 @@ read and export local chat & AI session logs offline:
 
 Run as MCP server: python3 chat_export_mcp.py
 Run as CLI:        python3 chat_export_mcp.py --export <path> [output.html]
+                   python3 chat_export_mcp.py --export-md <path> [output.md] [--no-footer]
+                   python3 chat_export_mcp.py --verify <transcript.md> [original export]
                    python3 chat_export_mcp.py --list-claude-code
 Evidence-ready PDF (cover sheet, page numbers, SHA-256): https://martincrescenzo-dotcom.github.io/chatexhibit/
 """
 import datetime, glob, hashlib, html, json, os, re, sys, zipfile
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 WA = [
     re.compile(r'^\u200e?\[(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}),? (\d{1,2}:\d{2}(?::\d{2})?(?:\s?[APap]\.?[Mm]\.?)?)\] ([^:]+?): (.*)$'),
     re.compile(r'^(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}),? (\d{1,2}:\d{2}(?::\d{2})?(?:\s?[APap]\.?[Mm]\.?)?) - ([^:]+?): (.*)$'),
@@ -274,6 +276,82 @@ def tool_export_html(args):
             "note": "Open in a browser and Print > Save as PDF. For an evidence-ready PDF (cover sheet, page numbers, SHA-256, excerpts): https://martincrescenzo-dotcom.github.io/chatexhibit/"}
 
 
+MARK = "\n<!-- chat-export-mcp:transcript-end v1 -->\n"
+REPO = "https://github.com/martincrescenzo-dotcom/chat-export-mcp"
+
+
+def _render_md(name, fmt, sha, msgs):
+    one = lambda v: " ".join(str(v).split())
+    out = ["# Chat transcript", "", f"- Source file: {one(name)}", f"- Format: {fmt}",
+           f"- Messages: {len(msgs)}", f"- Source SHA-256: {sha}", ""]
+    for i, m in enumerate(msgs):
+        out.append(f"### {i + 1} | {one(m['date'])} | {one(m['sender'])}")
+        out += ["> " + ln for ln in m["text"].splitlines() or [""]]
+        out.append("")
+    return "\n".join(out)
+
+
+def _sha(text):
+    return hashlib.sha256(text.encode("utf-8", errors="replace")).hexdigest()
+
+
+def tool_export_md(args):
+    fmt, sha, msgs = load(args["path"])
+    src = os.path.expanduser(args["path"])
+    out = os.path.expanduser(args.get("output") or os.path.splitext(src)[0] + "_transcript.md")
+    if os.path.exists(out) and os.path.samefile(src, out):
+        raise ValueError("output would overwrite the original export")
+    body = _render_md(os.path.basename(src), fmt, sha, msgs)
+    doc = body
+    if args.get("footer", True):
+        doc += (MARK + f"Transcript SHA-256: {_sha(body)}  \n"
+                f"Made with [chat-export-mcp]({REPO}) (free, offline). "
+                f"[How to check this transcript]({REPO}/blob/main/VERIFY.md).\n")
+    with open(out, "w", encoding="utf-8", errors="replace", newline="\n") as fh:
+        fh.write(doc)
+    return {"format": fmt, "sha256": sha, "transcript_sha256": _sha(body), "total_messages": len(msgs), "output": out,
+            "note": "The transcript holds the full text of the chat. Check it for secrets and private data before sharing."}
+
+
+def tool_verify(args):
+    with open(os.path.expanduser(args["path"]), "rb") as fh:
+        doc = fh.read().decode("utf-8-sig", errors="replace").replace("\r\n", "\n")
+    body, mark, foot = doc.rpartition(MARK)
+    if not mark:
+        body, foot = doc, ""
+    if not body.startswith("# Chat transcript\n"):
+        raise ValueError("not a chat-export-mcp Markdown transcript")
+    got = _sha(body)
+    m = re.match(r"Transcript SHA-256: ([0-9a-f]{64})", foot)
+    stated = m.group(1) if m else None
+    m = re.search(r"^- Source SHA-256: ([0-9a-f]{64})$", body.split("\n### ")[0], re.M)
+    res = {"transcript_sha256": got, "footer_sha256": stated,
+           "footer_matches": None if stated is None else got == stated,
+           "stated_source_sha256": m.group(1) if m else None}
+    if not args.get("source"):
+        res["result"] = ("no_footer" if stated is None else
+                         "unchanged_since_footer_was_written" if got == stated else "changed")
+        res["limits"] = ("The footer hash is inside the file, so anyone who edits the text can also rewrite the hash. "
+                         "For a real check, pass the original export as source, or compare transcript_sha256 "
+                         "with a value the sender gave you another way.")
+        return res
+    fmt, sha, msgs = load(args["source"])
+    want = _render_md(os.path.basename(args["source"]), fmt, sha, msgs)
+    drop = lambda t: re.sub(r"^- Source file: .*$", "", t, count=1, flags=re.M).split("\n")
+    a, b = drop(body), drop(want)
+    res["source_sha256"] = sha
+    res["matches_source"] = a == b
+    res["result"] = "matches_source" if a == b else "differs_from_source"
+    if a != b:
+        head = lambda ls: {l.split(" | ")[0][4:]: i for i, l in enumerate(ls) if l.startswith("### ")}
+        ha, hb = head(a), head(b)
+        blocks = lambda ls, h: {n: "\n".join(ls[i:ls.index("", i) if "" in ls[i:] else len(ls)]) for n, i in h.items()}
+        ba, bb = blocks(a, ha), blocks(b, hb)
+        res["different_messages"] = [int(n) for n in sorted(set(ba) | set(bb), key=int) if ba.get(n) != bb.get(n)][:50]
+    res["limits"] = "Shows whether the transcript matches this export. It does not show who wrote the messages or that the export itself is genuine. The source file name is not compared."
+    return res
+
+
 PATH = {"type": "string", "description": "Local path to the export: Claude Code .jsonl, ChatGPT/Claude conversations.json or .zip, WhatsApp .txt, Telegram result.json, or DiscordChatExporter .json"}
 TOOLS = [
     {"name": "list_claude_code_sessions", "description": "List local Claude Code .jsonl session transcripts (~/.claude/projects) sorted newest first.",
@@ -290,12 +368,22 @@ TOOLS = [
     {"name": "export_chat_html", "description": "Write a printable HTML transcript (numbered messages, SHA-256) of a local chat or AI session export; print it to PDF.",
      "inputSchema": {"type": "object", "required": ["path"], "properties": {
          "path": PATH, "output": {"type": "string", "description": "Output .html path (default: next to the export)"}}}},
+    {"name": "export_chat_markdown", "description": "Write a numbered Markdown transcript of a local chat or AI session export, to hand to another person or agent. Ends with a visible footer: transcript SHA-256 and a link on how to check it (footer=false leaves it out).",
+     "inputSchema": {"type": "object", "required": ["path"], "properties": {
+         "path": PATH, "output": {"type": "string", "description": "Output .md path (default: next to the export)"},
+         "footer": {"type": "boolean", "default": True}}}},
+    {"name": "verify_transcript", "description": "Check a Markdown transcript made by export_chat_markdown. With the original export as source, lists every message that differs. Without it, only checks the hash in the footer.",
+     "inputSchema": {"type": "object", "required": ["path"], "properties": {
+         "path": {"type": "string", "description": "Local path to the .md transcript"},
+         "source": {"type": "string", "description": "Local path to the original chat export (recommended)"}}}},
 ]
 HANDLERS = {
     "list_claude_code_sessions": tool_list_claude_code,
     "read_chat_export": tool_read,
     "chat_export_stats": tool_stats,
     "export_chat_html": tool_export_html,
+    "export_chat_markdown": tool_export_md,
+    "verify_transcript": tool_verify,
 }
 
 
@@ -332,6 +420,15 @@ def main():
             out_arg = sys.argv[3] if len(sys.argv) >= 4 else None
             print(json.dumps(tool_export_html({"path": sys.argv[2], "output": out_arg}), indent=2, ensure_ascii=False))
             return
+        if cmd == "--export-md" and len(sys.argv) >= 3:
+            rest = [a for a in sys.argv[2:] if a != "--no-footer"]
+            print(json.dumps(tool_export_md({"path": rest[0], "output": rest[1] if len(rest) > 1 else None,
+                                             "footer": "--no-footer" not in sys.argv}), indent=2, ensure_ascii=False))
+            return
+        if cmd == "--verify" and len(sys.argv) >= 3:
+            r = tool_verify({"path": sys.argv[2], "source": sys.argv[3] if len(sys.argv) >= 4 else None})
+            print(json.dumps(r, indent=2, ensure_ascii=False))
+            sys.exit(0 if r["result"] in ("matches_source", "unchanged_since_footer_was_written") else 1)
         if cmd in ("-h", "--help"):
             print(__doc__)
             return

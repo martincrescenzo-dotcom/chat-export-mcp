@@ -18,6 +18,12 @@ Need a sealed PDF for a lawyer, HR, client audit, insurer, or court file? [ChatE
 - `chat_export_stats(path)`: messages per sender, first/last date, SHA-256.
 - `export_chat_html(path, output?)`: writes a printable HTML transcript (numbered messages, SHA-256) next to the export; open it and Print > Save as PDF. For an evidence-ready PDF with cover sheet and page numbers, use [ChatExhibit](https://martincrescenzo-dotcom.github.io/chatexhibit/) (€9).
 
+## Hand a transcript to someone else, and let them check it
+- `export_chat_markdown(path, output?, footer?)`: writes a numbered Markdown transcript with a footer that holds its SHA-256.
+- `verify_transcript(path, source?)`: checks that transcript. Give it the original export and it lists every message that was changed, added or removed.
+
+The person or agent who gets the file can check it with one command, with nothing to install first if they have `uvx`. See [VERIFY.md](VERIFY.md) for the command and for what a match does not show. `footer=false` leaves the footer out.
+
 ## Install
 ### Agent Skill (Claude Code, Cursor, Windsurf, Codex — via `skills.sh`)
 ```bash

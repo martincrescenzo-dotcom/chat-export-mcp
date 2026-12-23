@@ -1,6 +1,6 @@
 {
   "name": "chat-export-pdf",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Export local Claude Code (.jsonl), Codex CLI, ChatGPT, Claude, WhatsApp, Telegram, and Discord chat logs to numbered, SHA-256-hashed printable HTML/PDF transcripts offline.",
   "author": {
     "name": "Martin Crescenzo",

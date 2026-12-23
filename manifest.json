@@ -2,7 +2,7 @@
   "manifest_version": "0.2",
   "name": "chat-export-mcp",
   "display_name": "Chat Export Reader",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Read and export Claude Code (.jsonl), ChatGPT, Claude, WhatsApp, Telegram and Discord chat exports offline: search, stats, SHA-256, printable HTML/PDF transcript.",
   "author": {
     "name": "French Frogs",
@@ -50,6 +50,14 @@
     {
       "name": "export_chat_html",
       "description": "Render a local chat or AI session export as a printable HTML transcript (print to PDF)."
+    },
+    {
+      "name": "export_chat_markdown",
+      "description": "Write a numbered Markdown transcript with its SHA-256, to hand to another person or agent."
+    },
+    {
+      "name": "verify_transcript",
+      "description": "Check a Markdown transcript against the original export and list the messages that differ."
     }
   ],
   "compatibility": {

@@ -7,12 +7,12 @@
     "url": "https://github.com/martincrescenzo-dotcom/chat-export-mcp",
     "source": "github"
   },
-  "version": "0.2.0",
+  "version": "0.4.0",
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/martincrescenzo-dotcom/chat-export-mcp/releases/download/v0.2.0/chat-export-mcp.mcpb",
-      "fileSha256": "a7b47cd113d28e354dfde9035fc4c09f39607dd6fe4b5ddeb86aa9cb89f87475",
+      "identifier": "https://github.com/martincrescenzo-dotcom/chat-export-mcp/releases/download/v0.4.0/chat-export-mcp.mcpb",
+      "fileSha256": "41cb154db9886edeb2af3d59faae89219c8858ce12a735c52bad7e4f9776419d",
       "transport": {
         "type": "stdio"
       }
