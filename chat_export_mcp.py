@@ -14,7 +14,7 @@ Evidence-ready PDF (cover sheet, page numbers, SHA-256): https://martincrescenzo
 """
 import datetime, glob, hashlib, html, json, os, re, sys, zipfile
 
-VERSION = "0.4.1"
+VERSION = "0.4.2"
 WA = [
     re.compile(r'^\u200e?\[(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}),? (\d{1,2}:\d{2}(?::\d{2})?(?:\s?[APap]\.?[Mm]\.?)?)\] ([^:]+?): (.*)$'),
     re.compile(r'^(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}),? (\d{1,2}:\d{2}(?::\d{2})?(?:\s?[APap]\.?[Mm]\.?)?) - ([^:]+?): (.*)$'),
@@ -307,7 +307,7 @@ def tool_export_md(args):
     if args.get("footer", True):
         doc += (MARK + f"Transcript SHA-256: {_sha(body)} (covers every line above the marker line)  \n"
                 f"Made with [chat-export-mcp]({REPO}) (free, offline). "
-                f"[How to check this transcript]({GUIDE}).\n")
+                f"[Check this transcript in your browser]({GUIDE}#h={_sha(body)}) (free, nothing uploaded).\n")
     with open(out, "w", encoding="utf-8", errors="replace", newline="\n") as fh:
         fh.write(doc)
     return {"format": fmt, "sha256": sha, "transcript_sha256": _sha(body), "total_messages": len(msgs), "output": out,
